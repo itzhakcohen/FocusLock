@@ -4,7 +4,8 @@ name: Build Focus Lock APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 jobs:
   build:
@@ -30,13 +31,24 @@ jobs:
           echo "Android SDK: $ANDROID_HOME"
           ls "$ANDROID_HOME/platforms"
 
+      - name: Fix accessibility XML
+        run: |
+          FILE="app/src/main/res/xml/accessibility_service_config.xml"
+          if [ ! -f "$FILE" ]; then
+            echo "ERROR: Accessibility XML file not found"
+            exit 1
+          fi
+          sed -i 's|android:description="[^"]*"|android:description="@string/app_name"|' "$FILE"
+          echo "Accessibility XML fixed"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Build APK
-        run: gradle --no-daemon assembleDebug
+        run: |
+          gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
