@@ -26,29 +26,49 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Check Android SDK
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
         run: |
-          echo "Android SDK: $ANDROID_HOME"
-          ls "$ANDROID_HOME/platforms"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Fix app resources
+        run: |
+          mkdir -p app/src/main/res/values
+
+          STRINGS="app/src/main/res/values/strings.xml"
+
+          if [ ! -f "$STRINGS" ]; then
+            echo '<resources></resources>' > "$STRINGS"
+          fi
+
+          if ! grep -q 'name="app_name"' "$STRINGS"; then
+            sed -i 's|</resources>|    <string name="app_name">Focus Lock</string>\n</resources>|' "$STRINGS"
+          fi
+
+          if ! grep -q 'name="accessibility_service_description"' "$STRINGS"; then
+            sed -i 's|</resources>|    <string name="accessibility_service_description">Focus Lock accessibility service</string>\n</resources>|' "$STRINGS"
+          fi
 
       - name: Fix accessibility XML
         run: |
           FILE="app/src/main/res/xml/accessibility_service_config.xml"
+
           if [ ! -f "$FILE" ]; then
-            echo "ERROR: Accessibility XML file not found"
+            echo "Accessibility XML not found"
             exit 1
           fi
-          sed -i 's|android:description="[^"]*"|android:description="@string/app_name"|' "$FILE"
-          echo "Accessibility XML fixed"
+
+          sed -i 's|android:description="[^"]*"|android:description="@string/accessibility_service_description"|' "$FILE"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
       - name: Build APK
         run: |
-          gradle --no-daemon assembleDebug
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
